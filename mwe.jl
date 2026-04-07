@@ -1,8 +1,9 @@
 #####
 ##### move this to integration tests eventually
 #####
-
+ENV["JULIA_DEBUG"] = "Enzyme"
 using TransformVariables, Enzyme, FiniteDifferences, StaticArrays
+import TransformVariables as TV
 
 "sum elements recursively, to test AD."
 rsum(x::Real) = x
@@ -13,7 +14,9 @@ rsum(x::Union{Tuple,NamedTuple}) = sum(rsum, x)
 struct SumTransformation{T}
     transformation::T
 end
-(s::SumTransformation)(x) = rsum(transform(s.transformation, x))
+function (s::SumTransformation)(x)
+    rsum(transform(s.transformation, x))
+end
 
 s = SumTransformation(as((a = as(SVector{3}),
                           b = as(SMatrix{3,3}, asℝ₊),
@@ -27,8 +30,13 @@ z = [0.8899605146617445, 1.8417927267554646, 1.3260765844668219, 0.1193109612517
      1.0108405725540093, -0.1662047823661353, -0.028385872675520857]
 
 dF = grad(central_fdm(5, 1), s, z)[1]
-dE = Enzyme.gradient(Reverse, s, z)[1]
-Δrel = @.( abs(dF - dE) / max(abs(dF), abs(dE), 1))
-bad_ix = findall(Δrel .≥ 0.1)
+global bad_count = 0
+for _ in 1:1000
+    dE = Enzyme.gradient(Reverse, s, z)[1]
+    global Δrel = @.( abs(dF - dE) / max(abs(dF), abs(dE), 1))
+    global bad_ix = findall(Δrel .≥ 0.1)
+    global bad_count += !isempty(bad_ix)
+end
+@show bad_count
 @show bad_ix
 @show Δrel[bad_ix]
