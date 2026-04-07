@@ -2,7 +2,8 @@
 ##### move this to integration tests eventually
 #####
 
-using TransformVariables, Enzyme, FiniteDifferences, StaticArrays
+using Enzyme, FiniteDifferences, StaticArrays
+import TransformVariables as TV
 
 "sum elements recursively, to test AD."
 rsum(x::Real) = x
@@ -13,11 +14,19 @@ rsum(x::Union{Tuple,NamedTuple}) = sum(rsum, x)
 struct SumTransformation{T}
     transformation::T
 end
-(s::SumTransformation)(x) = rsum(transform(s.transformation, x))
 
-s = SumTransformation(as((a = as(SVector{3}),
-                          b = as(SMatrix{3,3}, asℝ₊),
-                          c = corr_cholesky_factor(SMatrix{7,7}))))
+function transform(t, x)
+    first(TV.transform_with(TV.NOLOGJAC, t, x, firstindex(x)))
+end
+
+function (s::SumTransformation)(x)
+    abc = transform(s.transformation, x)
+    rsum(abc)
+end
+
+s = SumTransformation(TV.as((a = TV.as(SVector{3}),
+                             b = TV.as(SMatrix{3,3}, TV.asℝ₊),
+                             c = TV.corr_cholesky_factor(SMatrix{7,7}))))
 
 z = [0.8899605146617445, 1.8417927267554646, 1.3260765844668219, 0.11931096125177958, -0.3969247771209732, -1.110574759491394,
      1.1013581814207432, 0.023716879913391956, -0.8998151940888526, -0.640201478655327, -0.9582440618407043, 0.612075959782626,
